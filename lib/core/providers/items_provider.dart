@@ -23,7 +23,7 @@ final allItemsProvider = StreamProvider<List<ItemModel>>((ref) {
   final firestore = ref.watch(firestoreProvider);
   
   return firestore
-      .collection('items')
+      .collection('products')
       .where('status', isEqualTo: 'available')
       .snapshots()
       .map((snapshot) {

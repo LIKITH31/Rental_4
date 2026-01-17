@@ -20,6 +20,8 @@ class ItemModel {
   final Map<String, dynamic>? specifications;
   final double? originalPrice; // NEW: Reference price
   final String? dimensions;    // NEW: Dimensions string
+  final double averageRating;
+  final int reviewCount;
 
   ItemModel({
     required this.id,
@@ -40,6 +42,8 @@ class ItemModel {
     this.specifications,
     this.originalPrice,
     this.dimensions,
+    this.averageRating = 0.0,
+    this.reviewCount = 0,
   });
 
   // Calculate distance from a given location (in kilometers)
@@ -68,6 +72,8 @@ class ItemModel {
       specifications: data['specifications'],
       originalPrice: data['originalPrice']?.toDouble(),
       dimensions: data['dimensions'],
+      averageRating: (data['averageRating'] ?? 0).toDouble(),
+      reviewCount: data['reviewCount'] ?? 0,
     );
   }
 
@@ -90,6 +96,8 @@ class ItemModel {
       'specifications': specifications,
       'originalPrice': originalPrice,
       'dimensions': dimensions,
+      'averageRating': averageRating,
+      'reviewCount': reviewCount,
     };
   }
 }

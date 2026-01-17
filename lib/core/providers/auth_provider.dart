@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -26,14 +28,83 @@ final currentUserProvider = Provider<User?>((ref) {
   );
 });
 
-// Current user model stream (Real-time profile updates)
+// Current user model stream (Real-time profile updates + Subscription Data)
 final userModelProvider = StreamProvider<UserModel?>((ref) {
   final currentUser = ref.watch(currentUserProvider);
   if (currentUser == null) return Stream.value(null);
   
   final firestoreService = ref.watch(firestoreServiceProvider);
-  return firestoreService.getUserStream(currentUser.uid);
+  
+  // Create a merged stream manually
+  final userStream = firestoreService.getUserStream(currentUser.uid);
+  final subStream = firestoreService.getSubscriptionStream(currentUser.uid);
+
+  return _mergeStreams(userStream, subStream);
 });
+
+// Helper to merge streams
+Stream<UserModel?> _mergeStreams(Stream<UserModel?> userStream, Stream<Map<String, dynamic>?> subStream) async* {
+  // Wait for first values
+  await for (final user in userStream) {
+    if (user == null) {
+      yield null;
+      continue;
+    }
+    
+    // We need the latest subscription data. 
+    // This simple approach waits for user update then fetches sub. 
+    // For true real-time on BOTH, we'd need CombineLatest from rxdart or a complex StreamController.
+    // Given constraints, let's just listen to userStream and *fetch* sub data, 
+    // OR just use a cleaner implementation if possible.
+    // Actually, listening to `subStream.first` inside loop is bad.
+    // Let's use a simpler approach: Just yield the user for now, 
+    // and rely on a separate provider for active Subscription if needed? 
+    // NO, the requirement is to merge.
+    
+    // Better Standard Dart Approach:
+    // Listen to both.
+    // But since I can't write 50 lines of StreamController logic here easily,
+    // I will use a StreamController.
+    
+    // NOTE: For simplicity in this constrained environment, I will use a simplified approach:
+    // Listen to user stream, and nested listen to sub stream.
+    
+    // ACTUALLY, riverpod allows watching other providers!
+    // I can split this into `userProfileProvider` and `userSubscriptionProvider`.
+    // Then `userModelProvider` just combines `ref.watch(userProfileProvider.stream)`... wait, stream provider combining is hard.
+    
+    // Let's stick to the inline StreamController approach.
+    // I'll implementation a helper below.
+    yield* _combineLatest(userStream, subStream);
+  }
+}
+
+Stream<UserModel?> _combineLatest(Stream<UserModel?> userAbs, Stream<Map<String, dynamic>?> subAbs) {
+  final controller = StreamController<UserModel?>();
+  UserModel? lastUser;
+  Map<String, dynamic>? lastSub;
+
+  void update() {
+    if (lastUser != null) {
+      if (lastSub != null) {
+        controller.add(lastUser!.copyWith(
+          subscriptionTier: lastSub!['subscriptionTier'],
+          subscriptionStatus: lastSub!['subscriptionStatus'],
+          subscriptionExpiry: (lastSub!['subscriptionExpiry'] as Timestamp?)?.toDate(),
+        ));
+      } else {
+        controller.add(lastUser);
+      }
+    } else {
+      controller.add(null);
+    }
+  }
+
+  userAbs.listen((u) { lastUser = u; update(); });
+  subAbs.listen((s) { lastSub = s; update(); });
+
+  return controller.stream;
+}
 
 // Auth service provider
 final authServiceProvider = Provider<AuthService>((ref) {

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../../core/providers/auth_provider.dart';
 import '../../../../core/providers/items_provider.dart';
+import '../../../booking/presentation/subscription_payment_screen.dart';
 
 class SubscriptionScreen extends ConsumerStatefulWidget {
   const SubscriptionScreen({super.key});
@@ -81,7 +82,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
     }
   ];
 
-  Future<void> _subscribe() async {
+  void _subscribe() {
     final user = ref.read(currentUserProvider);
     if (user == null) return;
     
@@ -91,39 +92,20 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
       return;
     }
 
-    setState(() => _isLoading = true);
-    
-    try {
-      await Future.delayed(const Duration(seconds: 2));
+    final selectedPlan = _plans.firstWhere((p) => p['id'] == _selectedTierId);
+    final price = _selectedBilling == 'yearly' ? selectedPlan['yearly_price'] : selectedPlan['monthly_price'];
 
-      final duration = _selectedBilling == 'yearly' ? const Duration(days: 365) : const Duration(days: 30);
-      final expiryDate = DateTime.now().add(duration);
-
-      await ref.read(firestoreServiceProvider).updateSubscription(
-        user.uid, 
-        _selectedTierId, 
-        expiryDate
-      );
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('🎉 Welcome to the Club!'),
-          backgroundColor: Colors.green,
-          behavior: SnackBarBehavior.floating,
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => SubscriptionPaymentScreen(
+          tierId: _selectedTierId,
+          tierName: selectedPlan['title'],
+          amount: (price as num).toDouble(),
+          billingCycle: _selectedBilling,
         ),
-      );
-      Navigator.pop(context);
-
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-      );
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
+      ),
+    );
   }
 
   @override

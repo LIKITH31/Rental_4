@@ -10,6 +10,7 @@ class UserModel {
   final int rentalsCount;
   final double rating;
   final List<String> favorites;
+  final int reviewCount;
   
   // Subscription Fields
   final String subscriptionTier; // 'basic' or 'premium'
@@ -29,6 +30,7 @@ class UserModel {
     this.subscriptionTier = 'basic',
     this.subscriptionStatus = 'none',
     this.subscriptionExpiry,
+    this.reviewCount = 0,
   });
 
   bool get isPremium => ['renter_plus', 'lender_pro', 'pro_max'].contains(subscriptionTier);
@@ -51,6 +53,7 @@ class UserModel {
       'subscriptionTier': subscriptionTier,
       'subscriptionStatus': subscriptionStatus,
       'subscriptionExpiry': subscriptionExpiry != null ? Timestamp.fromDate(subscriptionExpiry!) : null,
+      'reviewCount': reviewCount,
     };
   }
 
@@ -69,6 +72,38 @@ class UserModel {
       subscriptionTier: data['subscriptionTier'] ?? 'basic',
       subscriptionStatus: data['subscriptionStatus'] ?? 'none',
       subscriptionExpiry: (data['subscriptionExpiry'] as Timestamp?)?.toDate(),
+      reviewCount: data['reviewCount'] ?? 0,
+    );
+  }
+  UserModel copyWith({
+    String? uid,
+    String? email,
+    String? displayName,
+    String? photoURL,
+    DateTime? createdAt,
+    int? itemsListed,
+    int? rentalsCount,
+    double? rating,
+    List<String>? favorites,
+    String? subscriptionTier,
+    String? subscriptionStatus,
+    DateTime? subscriptionExpiry,
+    int? reviewCount,
+  }) {
+    return UserModel(
+      uid: uid ?? this.uid,
+      email: email ?? this.email,
+      displayName: displayName ?? this.displayName,
+      photoURL: photoURL ?? this.photoURL,
+      createdAt: createdAt ?? this.createdAt,
+      itemsListed: itemsListed ?? this.itemsListed,
+      rentalsCount: rentalsCount ?? this.rentalsCount,
+      rating: rating ?? this.rating,
+      favorites: favorites ?? this.favorites,
+      subscriptionTier: subscriptionTier ?? this.subscriptionTier,
+      subscriptionStatus: subscriptionStatus ?? this.subscriptionStatus,
+      subscriptionExpiry: subscriptionExpiry ?? this.subscriptionExpiry,
+      reviewCount: reviewCount ?? this.reviewCount,
     );
   }
 }

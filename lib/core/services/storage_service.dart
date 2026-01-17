@@ -11,15 +11,15 @@ class StorageService {
       final ref = _storage.ref().child('$folder/${DateTime.now().millisecondsSinceEpoch}_${image.name}');
       
       if (kIsWeb) {
-        await ref.putData(await image.readAsBytes());
+        await ref.putData(await image.readAsBytes()).timeout(const Duration(seconds: 15));
       } else {
-        await ref.putFile(File(image.path));
+        await ref.putFile(File(image.path)).timeout(const Duration(seconds: 15));
       }
 
       return await ref.getDownloadURL();
     } catch (e) {
       debugPrint('Error uploading image: $e');
-      throw e;
+      throw 'Image Upload Failed: $e. (Check Storage Rules/CORS)';
     }
   }
 

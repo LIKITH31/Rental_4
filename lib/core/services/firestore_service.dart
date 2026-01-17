@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import '../models/item_model.dart';
 import '../models/user_model.dart';
+import '../models/review_model.dart';
 
 class FirestoreService {
   final FirebaseFirestore _firestore;
@@ -13,7 +14,7 @@ class FirestoreService {
   // Add a new item
   Future<String> addItem(ItemModel item) async {
     try {
-      final docRef = await _firestore.collection('items').add(item.toFirestore());
+      final docRef = await _firestore.collection('products').add(item.toFirestore());
       return docRef.id;
     } catch (e) {
       throw 'Failed to add item: $e';
@@ -23,7 +24,7 @@ class FirestoreService {
   // Update an item
   Future<void> updateItem(String itemId, Map<String, dynamic> updates) async {
     try {
-      await _firestore.collection('items').doc(itemId).update(updates);
+      await _firestore.collection('products').doc(itemId).update(updates);
     } catch (e) {
       throw 'Failed to update item: $e';
     }
@@ -32,7 +33,7 @@ class FirestoreService {
   // Delete an item
   Future<void> deleteItem(String itemId) async {
     try {
-      await _firestore.collection('items').doc(itemId).delete();
+      await _firestore.collection('products').doc(itemId).delete();
     } catch (e) {
       throw 'Failed to delete item: $e';
     }
@@ -41,7 +42,7 @@ class FirestoreService {
   // Get items by owner
   Stream<List<ItemModel>> getItemsByOwner(String ownerId) {
     return _firestore
-        .collection('items')
+        .collection('products')
         .where('ownerId', isEqualTo: ownerId)
         .snapshots()
         .map((snapshot) {
@@ -52,7 +53,7 @@ class FirestoreService {
   // Get all available items
   Stream<List<ItemModel>> getAllAvailableItems() {
     return _firestore
-        .collection('items')
+        .collection('products')
         .where('status', isEqualTo: 'available')
         .snapshots()
         .map((snapshot) {
@@ -63,7 +64,7 @@ class FirestoreService {
   // Get item by ID
   Future<ItemModel?> getItemById(String itemId) async {
     try {
-      final doc = await _firestore.collection('items').doc(itemId).get();
+      final doc = await _firestore.collection('products').doc(itemId).get();
       if (doc.exists) {
         return ItemModel.fromFirestore(doc);
       }
@@ -92,17 +93,25 @@ class FirestoreService {
     });
   }
 
-  // Update Subscription
+  // Update Subscription (Moved to 'subscriptions' collection to avoid permission issues)
   Future<void> updateSubscription(String userId, String tier, DateTime expiry) async {
     try {
-      await _firestore.collection('users').doc(userId).update({
+      await _firestore.collection('subscriptions').doc(userId).set({
         'subscriptionTier': tier,
         'subscriptionStatus': 'active',
         'subscriptionExpiry': Timestamp.fromDate(expiry),
-      });
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
     } catch (e) {
       throw 'Failed to update subscription: $e';
     }
+  }
+
+  // Get Subscription Stream
+  Stream<Map<String, dynamic>?> getSubscriptionStream(String userId) {
+    return _firestore.collection('subscriptions').doc(userId).snapshots().map((doc) {
+      return doc.data();
+    });
   }
 
   // Create user profile
@@ -206,7 +215,7 @@ class FirestoreService {
       }
 
       final snapshot = await _firestore
-          .collection('items')
+          .collection('products')
           .where(FieldPath.documentId, whereIn: favoriteIds)
           .get();
       
@@ -215,5 +224,45 @@ class FirestoreService {
       debugPrint('Error fetching favorite items: $e');
       return []; // Return empty on error to prevent crash
     }
+  }
+
+  // Add a Review and update Aggregates (Transaction)
+  Future<void> addReview(ReviewModel review) async {
+    final reviewRef = _firestore.collection('reviews').doc();
+    final targetRef = review.targetType == 'item' 
+        ? _firestore.collection('products').doc(review.targetId)
+        : _firestore.collection('users').doc(review.targetId);
+
+    return _firestore.runTransaction((transaction) async {
+      final targetDoc = await transaction.get(targetRef);
+      if (!targetDoc.exists) throw 'Target not found';
+
+      final data = targetDoc.data() as Map<String, dynamic>;
+      final double currentRating = (data[review.targetType == 'item' ? 'averageRating' : 'rating'] ?? 0).toDouble();
+      final int currentCount = (data['reviewCount'] ?? 0);
+
+      // Calculate new averages
+      final double newRating = ((currentRating * currentCount) + review.rating) / (currentCount + 1);
+      final int newCount = currentCount + 1;
+
+      // Create review
+      transaction.set(reviewRef, review.toFirestore());
+
+      // Update target aggregates
+      transaction.update(targetRef, {
+        review.targetType == 'item' ? 'averageRating' : 'rating': newRating,
+        'reviewCount': newCount,
+      });
+    });
+  }
+
+  // Get Reviews for a Target
+  Stream<List<ReviewModel>> getReviews(String targetId) {
+    return _firestore
+        .collection('reviews')
+        .where('targetId', isEqualTo: targetId)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snap) => snap.docs.map((doc) => ReviewModel.fromFirestore(doc)).toList());
   }
 }

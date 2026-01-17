@@ -29,7 +29,7 @@ class _MyListingsScreenState extends ConsumerState<MyListingsScreen> {
       ),
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
-            .collection('items')
+            .collection('products')
             .where('ownerId', isEqualTo: user.uid)
             .snapshots(),
         builder: (context, snapshot) {

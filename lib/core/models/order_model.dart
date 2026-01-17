@@ -9,6 +9,8 @@ class OrderModel {
   final DateTime startDate; // Changed from String
   final DateTime endDate;   // Changed from String
   final DateTime createdAt;
+  final String itemName;    // NEW: Cached item name
+  final String? itemImage;  // NEW: Cached item image URL
 
   OrderModel({
     required this.id,
@@ -19,6 +21,8 @@ class OrderModel {
     required this.startDate,
     required this.endDate,
     required this.createdAt,
+    this.itemName = 'Unknown Item',
+    this.itemImage,
   });
 
   Map<String, dynamic> toFirestore() {
@@ -31,6 +35,8 @@ class OrderModel {
       'startDate': Timestamp.fromDate(startDate),
       'endDate': Timestamp.fromDate(endDate),
       'createdAt': Timestamp.fromDate(createdAt),
+      'itemName': itemName,
+      'itemImage': itemImage,
     };
   }
 
@@ -45,6 +51,8 @@ class OrderModel {
       startDate: _parseDate(data['startDate']),
       endDate: _parseDate(data['endDate']),
       createdAt: _parseDate(data['createdAt']),
+      itemName: data['itemName'] ?? 'Unknown Item',
+      itemImage: data['itemImage'],
     );
   }
 

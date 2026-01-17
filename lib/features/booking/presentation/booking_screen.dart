@@ -80,6 +80,8 @@ class _BookingScreenState extends State<BookingScreen> {
         startDate: startDateTime,
         endDate: endDateTime,
         createdAt: now,
+        itemName: widget.item.title,
+        itemImage: widget.item.images.isNotEmpty ? widget.item.images.first : null,
       );
 
       /* Order creation moved to Payment Screen */
